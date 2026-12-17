@@ -110,7 +110,13 @@ function Header({
             title={darkMode ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
             aria-label="Đổi chế độ sáng tối"
           >
-            <i className={darkMode ? "fa-regular fa-sun" : "fa-regular fa-moon"} />
+            <i
+              className={
+                darkMode
+                  ? "fa-solid fa-sun sun-icon"
+                  : "fa-solid fa-moon moon-icon"
+              }
+            />
           </button>
 
           <div className="topbar-user">

@@ -2215,3 +2215,12 @@ select {
   object-fit: contain;
   display: block;
 }
+
+.sun-icon {
+  color: #fbbf24;
+  filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.55));
+}
+
+.moon-icon {
+  color: #4f46e5;
+}
