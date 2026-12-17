@@ -4,13 +4,7 @@ import NewsFeed from "./components/NewsFeed";
 import Footer from "./components/Footer";
 import CatParade from "./components/CatParade";
 import MeadowBackground from "./components/MeadowBackground";
-import {
-  ActivityView,
-  InsightsView,
-  MessagesView,
-  NewThreadModal,
-  ProfileView,
-} from "./components/ThreadsViews";
+import { NewThreadModal } from "./components/ThreadsViews";
 import {
   currentUser,
   initialNotifications,
@@ -198,9 +192,6 @@ function App() {
     document.title = `Letters Social - ${posts.length} bài viết`;
   }, [posts.length]);
 
-  const savedCount = posts.filter((p) => p.saved).length;
-  const unreadNotifs = notifications.filter((n) => !n.read).length;
-
   const visiblePosts = posts
     .filter((post) => {
       if (activeNav === "saved" && !post.saved) return false;
@@ -221,12 +212,7 @@ function App() {
 
       <Header
         search={search}
-        onSearchChange={(val) => {
-          setSearch(val);
-          if (activeNav !== "for-you" && activeNav !== "search" && activeNav !== "saved") {
-            setActiveNav("search");
-          }
-        }}
+        onSearchChange={setSearch}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((prev) => !prev)}
         notifications={notifications}
@@ -264,55 +250,6 @@ function App() {
                 <i className="fa-solid fa-plus" />
                 <span>Bài viết mới</span>
               </button>
-
-              <button
-                type="button"
-                className={`threads-nav-btn ${activeNav === "search" ? "is-active" : ""}`}
-                onClick={() => setActiveNav("search")}
-              >
-                <i className="fa-solid fa-magnifying-glass" />
-                <span>Tìm kiếm</span>
-              </button>
-
-              <div className="threads-nav-divider" />
-
-              <button
-                type="button"
-                className={`threads-nav-btn ${activeNav === "activity" ? "is-active" : ""}`}
-                onClick={() => setActiveNav("activity")}
-              >
-                <i className="fa-regular fa-heart" />
-                <span>Hoạt động</span>
-                {unreadNotifs > 0 && <span className="menu-badge">{unreadNotifs}</span>}
-              </button>
-
-              <button
-                type="button"
-                className={`threads-nav-btn ${activeNav === "profile" ? "is-active" : ""}`}
-                onClick={() => setActiveNav("profile")}
-              >
-                <i className="fa-regular fa-user" />
-                <span>Trang cá nhân</span>
-              </button>
-
-              <button
-                type="button"
-                className={`threads-nav-btn ${activeNav === "insights" ? "is-active" : ""}`}
-                onClick={() => setActiveNav("insights")}
-              >
-                <i className="fa-solid fa-chart-column" />
-                <span>Thông tin chi tiết</span>
-              </button>
-
-              <button
-                type="button"
-                className={`threads-nav-btn ${activeNav === "saved" ? "is-active" : ""}`}
-                onClick={() => setActiveNav("saved")}
-              >
-                <i className="fa-regular fa-bookmark" />
-                <span>Đã lưu</span>
-                {savedCount > 0 && <span className="menu-count">{savedCount}</span>}
-              </button>
             </nav>
           </div>
 
@@ -321,268 +258,208 @@ function App() {
 
         {/* CENTER COLUMN */}
         <main className="main-column">
-          {activeNav === "messages" && <MessagesView />}
-
-          {activeNav === "activity" && (
-            <ActivityView
-              notifications={notifications}
-              onMarkAllRead={handleMarkAllRead}
-            />
-          )}
-
-          {activeNav === "profile" && (
-            <ProfileView
-              posts={posts}
-              savedCount={savedCount}
-              onOpenNewThread={() => setShowNewThreadModal(true)}
-            />
-          )}
-
-          {activeNav === "insights" && <InsightsView posts={posts} />}
-
-          {(activeNav === "for-you" || activeNav === "search" || activeNav === "saved") && (
-            <>
-              {/* Search Panel when on Tìm kiếm */}
-              {activeNav === "search" && (
-                <div className="panel search-panel">
-                  <div className="search-panel-input">
-                    <i className="fa-solid fa-magnifying-glass" />
-                    <input
-                      type="text"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Tìm theo tên tác giả, nội dung hoặc #hashtag..."
-                      autoFocus
-                    />
-                    {search && (
-                      <button
-                        type="button"
-                        className="text-link"
-                        onClick={() => setSearch("")}
-                      >
-                        Xóa
-                      </button>
-                    )}
-                  </div>
-                  <div className="hashtag-picker">
-                    {quickHashtags.map((tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        className={`hashtag-chip ${search === tag ? "is-selected" : ""}`}
-                        onClick={() => setSearch(search === tag ? "" : tag)}
-                      >
-                        {tag}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Composer on Dành cho bạn */}
-              {activeNav === "for-you" && (
-                <form className="panel composer" onSubmit={handleCreatePost}>
-                  <div className="composer-top">
-                    <div
-                      className="avatar"
-                      style={{
-                        backgroundColor:
-                          postVisibility === "anonymous" ? "#334155" : "#16a34a",
-                      }}
-                    >
-                      {postVisibility === "anonymous" ? (
-                        <i className="fa-solid fa-ghost" />
-                      ) : (
-                        currentUser.initials
-                      )}
-                    </div>
-                    <input
-                      type="text"
-                      className="composer-input"
-                      placeholder={
-                        postVisibility === "anonymous"
-                          ? "Viết suy nghĩ ẩn danh (tự ẩn sau 24 giờ)..."
-                          : "Bắt đầu một chủ đề mới..."
-                      }
-                      value={newContent}
-                      onChange={(e) => setNewContent(e.target.value)}
-                    />
-                    <button type="submit" className="post-submit-btn">
-                      Đăng
-                    </button>
-                  </div>
-
-                  {previewImage && (
-                    <div className="composer-preview">
-                      <img src={previewImage} alt="Xem trước ảnh tải lên" />
-                      <button
-                        type="button"
-                        className="remove-img-btn"
-                        onClick={() => {
-                          setPreviewImage(null);
-                          if (fileInputRef.current) fileInputRef.current.value = "";
-                        }}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  )}
-
-                  {showHashtagPicker && (
-                    <div className="hashtag-picker">
-                      {quickHashtags.map((tag) => (
-                        <button
-                          key={tag}
-                          type="button"
-                          className={`hashtag-chip ${selectedHashtag === tag ? "is-selected" : ""}`}
-                          onClick={() => setSelectedHashtag(tag)}
+          {/* Composer on Dành cho bạn */}
+          {activeNav === "for-you" && (
+                    <form className="panel composer" onSubmit={handleCreatePost}>
+                      <div className="composer-top">
+                        <div
+                          className="avatar"
+                          style={{
+                            backgroundColor:
+                              postVisibility === "anonymous" ? "#334155" : "#16a34a",
+                          }}
                         >
-                          {tag}
+                          {postVisibility === "anonymous" ? (
+                            <i className="fa-solid fa-ghost" />
+                          ) : (
+                            currentUser.initials
+                          )}
+                        </div>
+                        <input
+                          type="text"
+                          className="composer-input"
+                          placeholder={
+                            postVisibility === "anonymous"
+                              ? "Viết suy nghĩ ẩn danh (tự ẩn sau 24 giờ)..."
+                              : "Bắt đầu một chủ đề mới..."
+                          }
+                          value={newContent}
+                          onChange={(e) => setNewContent(e.target.value)}
+                        />
+                        <button type="submit" className="post-submit-btn">
+                          Đăng
                         </button>
-                      ))}
-                    </div>
+                      </div>
+
+                      {previewImage && (
+                        <div className="composer-preview">
+                          <img src={previewImage} alt="Xem trước ảnh tải lên" />
+                          <button
+                            type="button"
+                            className="remove-img-btn"
+                            onClick={() => {
+                              setPreviewImage(null);
+                              if (fileInputRef.current) fileInputRef.current.value = "";
+                            }}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      )}
+
+                      {showHashtagPicker && (
+                        <div className="hashtag-picker">
+                          {quickHashtags.map((tag) => (
+                            <button
+                              key={tag}
+                              type="button"
+                              className={`hashtag-chip ${selectedHashtag === tag ? "is-selected" : ""}`}
+                              onClick={() => setSelectedHashtag(tag)}
+                            >
+                              {tag}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="composer-toolbar">
+                        <div className="composer-tags">
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            hidden
+                            onChange={handleImageSelect}
+                          />
+                          <button
+                            type="button"
+                            className="composer-tool-btn"
+                            onClick={() => fileInputRef.current?.click()}
+                          >
+                            <i className="fa-regular fa-image" /> Thêm ảnh
+                          </button>
+                          <button
+                            type="button"
+                            className={`composer-tool-btn ${showHashtagPicker ? "is-active" : ""}`}
+                            onClick={() => setShowHashtagPicker((prev) => !prev)}
+                          >
+                            <i className="fa-solid fa-hashtag" /> {selectedHashtag.replace("#", "")}
+                          </button>
+                        </div>
+                        <select
+                          className="scope-select"
+                          value={postVisibility}
+                          onChange={(e) => setPostVisibility(e.target.value)}
+                          aria-label="Chế độ hiển thị bài viết"
+                        >
+                          <option value="public">Công khai</option>
+                          <option value="anonymous">Ẩn danh</option>
+                        </select>
+                      </div>
+                    </form>
                   )}
 
-                  <div className="composer-toolbar">
-                    <div className="composer-tags">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        hidden
-                        onChange={handleImageSelect}
-                      />
+                  {/* Feed Controls: Mount/Unmount Toggle + Sort */}
+                  <div className="feed-controls">
+                    <div className="feed-tabs">
                       <button
                         type="button"
-                        className="composer-tool-btn"
-                        onClick={() => fileInputRef.current?.click()}
+                        className="toggle-feed-btn"
+                        onClick={() => setShowFeed((prev) => !prev)}
                       >
-                        <i className="fa-regular fa-image" /> Thêm ảnh
-                      </button>
-                      <button
-                        type="button"
-                        className={`composer-tool-btn ${showHashtagPicker ? "is-active" : ""}`}
-                        onClick={() => setShowHashtagPicker((prev) => !prev)}
-                      >
-                        <i className="fa-solid fa-hashtag" /> {selectedHashtag.replace("#", "")}
+                        {showFeed ? "Ẩn bảng tin" : "Hiện bảng tin"}
                       </button>
                     </div>
-                    <select
-                      className="scope-select"
-                      value={postVisibility}
-                      onChange={(e) => setPostVisibility(e.target.value)}
-                      aria-label="Chế độ hiển thị bài viết"
-                    >
-                      <option value="public">Công khai</option>
-                      <option value="anonymous">Ẩn danh</option>
-                    </select>
+
+                    <div className="sort-control">
+                      <label htmlFor="sort-select">Sắp xếp:</label>
+                      <select
+                        id="sort-select"
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value)}
+                      >
+                        <option value="recent">Mới nhất</option>
+                        <option value="top">Nhiều thích nhất</option>
+                      </select>
+                    </div>
                   </div>
-                </form>
-              )}
 
-              {/* Feed Controls: Mount/Unmount Toggle + Sort */}
-              <div className="feed-controls">
-                <div className="feed-tabs">
-                  <button
-                    type="button"
-                    className="toggle-feed-btn"
-                    onClick={() => setShowFeed((prev) => !prev)}
-                  >
-                    {showFeed ? "Ẩn bảng tin" : "Hiện bảng tin"}
-                  </button>
-                </div>
+                  {showFeed && (
+                    <NewsFeed
+                      posts={visiblePosts}
+                      onLike={handleLike}
+                      onRepost={handleRepost}
+                      onToggleSave={handleToggleSave}
+                      onAddComment={handleAddComment}
+                      onDelete={handleDeletePost}
+                      onShare={handleSharePost}
+                      onVotePoll={handleVotePoll}
+                    />
+                  )}
+            </main>
 
-                <div className="sort-control">
-                  <label htmlFor="sort-select">Sắp xếp:</label>
-                  <select
-                    id="sort-select"
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                  >
-                    <option value="recent">Mới nhất</option>
-                    <option value="top">Nhiều thích nhất</option>
-                  </select>
+            {/* RIGHT SIDEBAR */}
+            <aside className="sidebar-right">
+              <div className="panel">
+                <h3 className="panel-title">Gợi ý kết nối</h3>
+                <div className="suggest-list">
+                  {suggestions.map((person) => {
+                    const isConnected = connectedIds.includes(person.id);
+                    return (
+                      <div key={person.id} className="mini-row">
+                        <div className="avatar avatar-sm" style={{ backgroundColor: person.color }}>
+                          {person.initials}
+                        </div>
+                        <div className="mini-text">
+                          <strong>{person.name}</strong>
+                          <span>{person.role}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className={`connect-btn ${isConnected ? "is-connected" : ""}`}
+                          onClick={() => toggleConnect(person.id)}
+                          title={isConnected ? "Đã kết nối" : "Kết nối"}
+                        >
+                          {isConnected ? "✓" : "+"}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
-              {showFeed && (
-                <NewsFeed
-                  posts={visiblePosts}
-                  onLike={handleLike}
-                  onRepost={handleRepost}
-                  onToggleSave={handleToggleSave}
-                  onAddComment={handleAddComment}
-                  onDelete={handleDeletePost}
-                  onShare={handleSharePost}
-                  onVotePoll={handleVotePoll}
-                />
-              )}
-            </>
-          )}
-        </main>
-
-        {/* RIGHT SIDEBAR */}
-        <aside className="sidebar-right">
-          <div className="panel">
-            <h3 className="panel-title">Gợi ý kết nối</h3>
-            <div className="suggest-list">
-              {suggestions.map((person) => {
-                const isConnected = connectedIds.includes(person.id);
-                return (
-                  <div key={person.id} className="mini-row">
-                    <div className="avatar avatar-sm" style={{ backgroundColor: person.color }}>
-                      {person.initials}
+              <div className="panel">
+                <h3 className="panel-title">Trang & dự án nổi bật</h3>
+                <div className="suggest-list">
+                  {popularPages.map((page) => (
+                    <div key={page.id} className="mini-row">
+                      <div className="mini-icon" style={{ backgroundColor: page.color }}>
+                        {page.icon}
+                      </div>
+                      <div className="mini-text">
+                        <strong>{page.name}</strong>
+                        <span>{page.sub}</span>
+                      </div>
+                      <span className="follow-dot">+</span>
                     </div>
-                    <div className="mini-text">
-                      <strong>{person.name}</strong>
-                      <span>{person.role}</span>
-                    </div>
-                    <button
-                      type="button"
-                      className={`connect-btn ${isConnected ? "is-connected" : ""}`}
-                      onClick={() => toggleConnect(person.id)}
-                      title={isConnected ? "Đã kết nối" : "Kết nối"}
-                    >
-                      {isConnected ? "✓" : "+"}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="panel">
-            <h3 className="panel-title">Trang & dự án nổi bật</h3>
-            <div className="suggest-list">
-              {popularPages.map((page) => (
-                <div key={page.id} className="mini-row">
-                  <div className="mini-icon" style={{ backgroundColor: page.color }}>
-                    {page.icon}
-                  </div>
-                  <div className="mini-text">
-                    <strong>{page.name}</strong>
-                    <span>{page.sub}</span>
-                  </div>
-                  <span className="follow-dot">+</span>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </div>
+            </aside>
           </div>
-        </aside>
+
+          <CatParade />
+
+          {showNewThreadModal && (
+            <NewThreadModal
+              onClose={() => setShowNewThreadModal(false)}
+              onPublish={(payload) => addNewPost(payload)}
+            />
+          )}
+
+          {toast && <div className="toast-banner">{toast}</div>}
       </div>
-
-      <CatParade />
-
-      {showNewThreadModal && (
-        <NewThreadModal
-          onClose={() => setShowNewThreadModal(false)}
-          onPublish={(payload) => addNewPost(payload)}
-        />
-      )}
-
-      {toast && <div className="toast-banner">{toast}</div>}
-    </div>
-  );
+      );
 }
 
-export default App;
+      export default App;

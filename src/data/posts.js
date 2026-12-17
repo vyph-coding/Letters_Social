@@ -118,17 +118,6 @@ export const currentUser = {
   role: "Sinh viên CĐ CNTT",
 };
 
-export const myPages = [
-  { id: "p1", name: "Lớp Ứng Dụng Web", sub: "Cộng đồng học tập", badge: 2, color: "#38bdf8", icon: "W" },
-  { id: "p2", name: "CLB Tin Học", sub: "Hoạt động sinh viên", badge: 1, color: "#6366f1", icon: "IT" },
-];
-
-export const myProjects = [
-  { id: "pr1", name: "Letters Social", sub: "React + Vite", badge: 5, color: "#ef4444", icon: "LS" },
-  { id: "pr2", name: "BurgerHouse POS", sub: "React & MongoDB", badge: 2, color: "#111827", icon: "BH" },
-  { id: "pr3", name: "VELORA Store", sub: "PHP & MySQL", badge: 1, color: "#15803d", icon: "VL" },
-];
-
 export const suggestions = [
   { id: "s1", name: "Nguyễn Minh Anh", role: "Frontend Developer", initials: "MA", color: "#3b82f6" },
   { id: "s2", name: "Trần Quốc Bảo", role: "UI/UX Designer", initials: "QB", color: "#10b981" },
