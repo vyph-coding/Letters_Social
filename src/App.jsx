@@ -30,6 +30,7 @@ function App() {
   const [darkMode, setDarkMode] = useState(false);
 
   const [newContent, setNewContent] = useState("");
+  const [postVisibility, setPostVisibility] = useState("public"); // 'public' | 'anonymous'
   const [selectedHashtag, setSelectedHashtag] = useState("#letterssocial");
   const [showHashtagPicker, setShowHashtagPicker] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
@@ -124,16 +125,19 @@ function App() {
   function addNewPost(payload) {
     const now = new Date();
     const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const isAnon = Boolean(payload.isAnonymous);
 
     const created = {
       id: Date.now(),
-      author: currentUser.name,
-      handle: currentUser.handle,
-      initials: currentUser.initials,
-      avatarColor: "#16a34a",
+      author: isAnon ? "Ẩn danh" : currentUser.name,
+      handle: isAnon ? "" : currentUser.handle,
+      initials: isAnon ? "?" : currentUser.initials,
+      avatarColor: isAnon ? "#334155" : "#16a34a",
       time,
+      isAnonymous: isAnon,
+      expiresText: isAnon ? "Còn 24 giờ" : "",
       content: payload.content || "Chia sẻ một khoảnh khắc mới",
-      hashtag: payload.hashtag || "#letterssocial",
+      hashtag: payload.hashtag || (isAnon ? "" : "#letterssocial"),
       likes: 0,
       reposts: 0,
       shares: 0,
@@ -148,7 +152,7 @@ function App() {
 
     setPosts((prev) => [created, ...prev]);
     setActiveNav("for-you");
-    showToastMessage("Đã đăng Thread mới!");
+    showToastMessage(isAnon ? "Đã đăng bài viết ẩn danh (24h)!" : "Đã đăng Thread mới!");
   }
 
   function handleVotePoll(postId, optionIndex) {
@@ -169,7 +173,12 @@ function App() {
     e.preventDefault();
     const trimmed = newContent.trim();
     if (!trimmed && !previewImage) return;
-    addNewPost({ content: trimmed, hashtag: selectedHashtag, image: previewImage });
+    addNewPost({
+      content: trimmed,
+      hashtag: postVisibility === "anonymous" ? "" : selectedHashtag,
+      image: previewImage,
+      isAnonymous: postVisibility === "anonymous",
+    });
     setNewContent("");
     setPreviewImage(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -374,13 +383,27 @@ function App() {
               {activeNav === "for-you" && (
                 <form className="panel composer" onSubmit={handleCreatePost}>
                   <div className="composer-top">
-                    <div className="avatar" style={{ backgroundColor: "#16a34a" }}>
-                      {currentUser.initials}
+                    <div
+                      className="avatar"
+                      style={{
+                        backgroundColor:
+                          postVisibility === "anonymous" ? "#334155" : "#16a34a",
+                      }}
+                    >
+                      {postVisibility === "anonymous" ? (
+                        <i className="fa-solid fa-ghost" />
+                      ) : (
+                        currentUser.initials
+                      )}
                     </div>
                     <input
                       type="text"
                       className="composer-input"
-                      placeholder="Bắt đầu một chủ đề mới..."
+                      placeholder={
+                        postVisibility === "anonymous"
+                          ? "Viết suy nghĩ ẩn danh (tự ẩn sau 24 giờ)..."
+                          : "Bắt đầu một chủ đề mới..."
+                      }
                       value={newContent}
                       onChange={(e) => setNewContent(e.target.value)}
                     />
@@ -444,7 +467,15 @@ function App() {
                         <i className="fa-solid fa-hashtag" /> {selectedHashtag.replace("#", "")}
                       </button>
                     </div>
-                    <span className="composer-scope">Công khai ▾</span>
+                    <select
+                      className="scope-select"
+                      value={postVisibility}
+                      onChange={(e) => setPostVisibility(e.target.value)}
+                      aria-label="Chế độ hiển thị bài viết"
+                    >
+                      <option value="public">Công khai</option>
+                      <option value="anonymous">Ẩn danh</option>
+                    </select>
                   </div>
                 </form>
               )}

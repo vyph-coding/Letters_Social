@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+const ANON_REACTIONS = ["❤️", "😂", "😮", "😢", "🐱"];
+
 function PostCard({
   post,
   onLike,
@@ -12,6 +14,16 @@ function PostCard({
 }) {
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [showReactionPicker, setShowReactionPicker] = useState(false);
+  const [anonReactions, setAnonReactions] = useState({});
+
+  function handleAnonReact(emoji) {
+    setAnonReactions((prev) => ({
+      ...prev,
+      [emoji]: (prev[emoji] || 0) + 1,
+    }));
+    setShowReactionPicker(false);
+  }
 
   console.log("Render PostCard:", post.id);
 
@@ -25,6 +37,122 @@ function PostCard({
     setCommentText("");
   }
 
+  /* ========================================================================
+     ANONYMOUS / GHOST POST LAYOUT (Dashed Bubble + Time Only, No Action Icons)
+     ======================================================================== */
+  if (post.isAnonymous) {
+    return (
+      <article className="thread-post thread-post-anon">
+        <div className="thread-rail">
+          <div className="avatar anon-avatar" title="Người dùng ẩn danh">
+            <i className="fa-solid fa-ghost" />
+          </div>
+        </div>
+
+        <div className="thread-body">
+          <div className="thread-header">
+            <div className="thread-author-line">
+              <strong className="thread-author">Ẩn danh</strong>
+            </div>
+
+            <button
+              type="button"
+              className="thread-delete-btn"
+              onClick={() => onDelete(post.id)}
+              title="Xóa bài viết"
+              aria-label="Xóa bài viết"
+            >
+              <i className="fa-solid fa-ellipsis" />
+            </button>
+          </div>
+
+          <div className="anon-bubble">
+            <p className="anon-bubble-text">
+              {post.content}{" "}
+              {post.hashtag && <span className="post-hashtag">{post.hashtag}</span>}
+            </p>
+
+            {(post.mood || post.location || post.music) && (
+              <div className="post-meta-chips">
+                {post.mood && (
+                  <span className="meta-chip">
+                    <i className="fa-regular fa-heart" /> {post.mood}
+                  </span>
+                )}
+                {post.location && (
+                  <span className="meta-chip">
+                    <i className="fa-solid fa-location-dot" /> {post.location}
+                  </span>
+                )}
+                {post.music && (
+                  <span className="meta-chip">
+                    <i className="fa-solid fa-music" /> {post.music}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {post.image && (
+              <div className="thread-image-wrap">
+                <img src={post.image} alt="Ảnh đính kèm bài viết ẩn danh" />
+              </div>
+            )}
+          </div>
+
+          {/* Reactions + Time footer */}
+          <div className="anon-footer-row">
+            <div className="anon-react-wrap">
+              <button
+                type="button"
+                className="thread-action-btn like-action"
+                onClick={() => setShowReactionPicker((prev) => !prev)}
+                title="Thả tương tác"
+              >
+                <i className="fa-regular fa-heart" />
+                <i className="fa-regular fa-face-smile" />
+              </button>
+
+              {Object.entries(anonReactions).map(([emoji, count]) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  className="anon-react-chip"
+                  onClick={() => handleAnonReact(emoji)}
+                >
+                  <span>{emoji}</span>
+                  <span>{count}</span>
+                </button>
+              ))}
+
+              {showReactionPicker && (
+                <div className="anon-react-picker">
+                  {ANON_REACTIONS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      className="emoji-pick-btn"
+                      onClick={() => handleAnonReact(emoji)}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="anon-time-footer">
+              <i className="fa-regular fa-clock" />
+              <span>{post.expiresText || `Đăng lúc ${post.time}`}</span>
+            </div>
+          </div>
+        </div>
+      </article>
+    );
+  }
+
+  /* ========================================================================
+     STANDARD THREADS POST LAYOUT
+     ======================================================================== */
   return (
     <article className="thread-post">
       {/* Left rail: Avatar + vertical thread connector line */}

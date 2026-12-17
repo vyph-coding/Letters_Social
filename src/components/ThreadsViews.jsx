@@ -291,6 +291,7 @@ const GIF_STICKERS = ["🐱 Meo nhảy múa", "💻 Đang fix bug", "🎉 Hoàn 
 
 export function NewThreadModal({ onClose, onPublish }) {
   const [text, setText] = useState("");
+  const [visibility, setVisibility] = useState("public");
   const [topic, setTopic] = useState("");
   const [showTopicPicker, setShowTopicPicker] = useState(false);
 
@@ -340,12 +341,13 @@ export function NewThreadModal({ onClose, onPublish }) {
 
     onPublish({
       content: combinedText || "Chia sẻ một Thread mới",
-      hashtag: topic || "#letterssocial",
+      hashtag: visibility === "anonymous" ? "" : topic || "#letterssocial",
       image,
       mood,
       location,
       music,
       poll: cleanedPoll && cleanedPoll.length >= 2 ? cleanedPoll : null,
+      isAnonymous: visibility === "anonymous",
     });
     onClose();
   }
@@ -382,8 +384,15 @@ export function NewThreadModal({ onClose, onPublish }) {
         <form className="modal-form" onSubmit={handleSubmit}>
           <div className="modal-composer-row">
             <div className="thread-rail">
-              <div className="avatar" style={{ backgroundColor: "#16a34a" }}>
-                {currentUser.initials}
+              <div
+                className="avatar"
+                style={{ backgroundColor: visibility === "anonymous" ? "#334155" : "#16a34a" }}
+              >
+                {visibility === "anonymous" ? (
+                  <i className="fa-solid fa-ghost" />
+                ) : (
+                  currentUser.initials
+                )}
               </div>
               <div className="thread-line" aria-hidden="true" />
             </div>
@@ -391,7 +400,7 @@ export function NewThreadModal({ onClose, onPublish }) {
             <div className="modal-input-col">
               {/* Author > Cộng đồng hoặc chủ đề */}
               <div className="modal-author-row">
-                <strong>{currentUser.name}</strong>
+                <strong>{visibility === "anonymous" ? "Ẩn danh" : currentUser.name}</strong>
                 <span className="modal-chevron">›</span>
                 <button
                   type="button"
@@ -686,7 +695,15 @@ export function NewThreadModal({ onClose, onPublish }) {
           </div>
 
           <div className="modal-footer">
-            <span className="composer-scope">Bất kỳ ai cũng có thể trả lời và trích dẫn</span>
+            <select
+              className="scope-select"
+              value={visibility}
+              onChange={(e) => setVisibility(e.target.value)}
+              aria-label="Chế độ đăng bài"
+            >
+              <option value="public">Công khai</option>
+              <option value="anonymous">Ẩn danh (24h)</option>
+            </select>
             <button type="submit" className="post-submit-btn">
               Đăng
             </button>
