@@ -152,7 +152,7 @@ function App() {
 
     setPosts((prev) => [created, ...prev]);
     setActiveNav("for-you");
-    showToastMessage(isAnon ? "Đã đăng bài viết ẩn danh (24h)!" : "Đã đăng Thread mới!");
+    showToastMessage(isAnon ? "Đã đăng bài viết ẩn danh (24h)!" : "Đã đăng bài viết!");
   }
 
   function handleVotePoll(postId, optionIndex) {

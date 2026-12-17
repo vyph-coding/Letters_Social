@@ -53,12 +53,12 @@ export function MessagesView() {
       prev.map((chat) =>
         chat.id === activeChat.id
           ? {
-              ...chat,
-              messages: [
-                ...chat.messages,
-                { id: `msg-${Date.now()}`, fromMe: true, text, time },
-              ],
-            }
+            ...chat,
+            messages: [
+              ...chat.messages,
+              { id: `msg-${Date.now()}`, fromMe: true, text, time },
+            ],
+          }
           : chat
       )
     );
@@ -191,7 +191,7 @@ export function ProfileView({ posts, savedCount, onOpenNewThread }) {
         </div>
 
         <button type="button" className="post-submit-btn" onClick={onOpenNewThread}>
-          <i className="fa-solid fa-plus" /> Viết Thread mới
+          <i className="fa-solid fa-plus" /> Meo đăng bài mới
         </button>
       </div>
 
@@ -326,9 +326,9 @@ export function NewThreadModal({ onClose, onPublish }) {
     e.preventDefault();
     const cleanedPoll = hasPoll
       ? pollOptions
-          .map((opt) => opt.trim())
-          .filter(Boolean)
-          .map((label, idx) => ({ id: `opt-${idx}`, label, votes: 0 }))
+        .map((opt) => opt.trim())
+        .filter(Boolean)
+        .map((label, idx) => ({ id: `opt-${idx}`, label, votes: 0 }))
       : null;
 
     if (!text.trim() && !image && !gifTag && !(cleanedPoll && cleanedPoll.length >= 2)) {
@@ -360,7 +360,7 @@ export function NewThreadModal({ onClose, onPublish }) {
           <button type="button" className="modal-cancel-btn" onClick={onClose}>
             Hủy
           </button>
-          <strong>Thread mới</strong>
+          <strong>Bài viết mới</strong>
           <div className="modal-header-icons">
             <button
               type="button"
