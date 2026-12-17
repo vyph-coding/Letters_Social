@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { currentUser } from "../data/posts";
 
-function CatLogoSvg() {
+export function CatLogoSvg() {
   return (
     <svg
       className="brand-cat-svg"
@@ -9,22 +10,17 @@ function CatLogoSvg() {
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      {/* Ears */}
       <path d="M9 17L10 6L18 13Z" fill="#ffffff" />
       <path d="M22 13L30 6L31 17Z" fill="#ffffff" />
       <path d="M11 15L11.6 9.2L16.2 13.2Z" fill="#fda4af" />
       <path d="M23.8 13.2L28.4 9.2L29 15Z" fill="#fda4af" />
-      {/* Face */}
       <circle cx="20" cy="22" r="12" fill="#ffffff" />
-      {/* Eyes */}
       <circle cx="15.5" cy="21" r="2" fill="#1e293b" />
       <circle cx="24.5" cy="21" r="2" fill="#1e293b" />
       <circle cx="16.1" cy="20.3" r="0.7" fill="#ffffff" />
       <circle cx="25.1" cy="20.3" r="0.7" fill="#ffffff" />
-      {/* Blush */}
       <ellipse cx="12" cy="24" rx="2.1" ry="1.2" fill="#fda4af" opacity="0.85" />
       <ellipse cx="28" cy="24" rx="2.1" ry="1.2" fill="#fda4af" opacity="0.85" />
-      {/* Nose & :3 mouth */}
       <polygon points="20,23.2 18.6,24.7 21.4,24.7" fill="#fb7185" />
       <path
         d="M17.3 26C18.3 27.1 19.4 26.9 20 25.8C20.6 26.9 21.7 27.1 22.7 26"
@@ -32,14 +28,25 @@ function CatLogoSvg() {
         strokeWidth="1.4"
         strokeLinecap="round"
       />
-      {/* Whiskers */}
-      <path d="M6.5 22.5L10.5 23.2M6.5 25.5L10.5 25" stroke="#93c5fd" strokeWidth="1.2" strokeLinecap="round" />
-      <path d="M33.5 22.5L29.5 23.2M33.5 25.5L29.5 25" stroke="#93c5fd" strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M6.5 22.5L10.5 23.2M6.5 25.5L10.5 25" stroke="#86efac" strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M33.5 22.5L29.5 23.2M33.5 25.5L29.5 25" stroke="#86efac" strokeWidth="1.2" strokeLinecap="round" />
     </svg>
   );
 }
 
-function Header({ search, onSearchChange }) {
+function Header({
+  search,
+  onSearchChange,
+  darkMode,
+  onToggleDarkMode,
+  notifications,
+  onMarkAllRead,
+  feedTab,
+  onChangeFeedTab,
+}) {
+  const [notifOpen, setNotifOpen] = useState(false);
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
   return (
     <header className="topbar">
       <div className="topbar-inner">
@@ -48,7 +55,7 @@ function Header({ search, onSearchChange }) {
             <CatLogoSvg />
           </div>
           <div className="search-box">
-            <span className="search-icon">🔍</span>
+            <i className="fa-solid fa-magnifying-glass search-icon" />
             <input
               type="text"
               value={search}
@@ -60,29 +67,81 @@ function Header({ search, onSearchChange }) {
         </div>
 
         <nav className="topbar-nav" aria-label="Điều hướng chính">
-          <a href="#feed" className="nav-item is-active">
+          <button
+            type="button"
+            className={`nav-item ${feedTab === "all" ? "is-active" : ""}`}
+            onClick={() => onChangeFeedTab("all")}
+          >
+            <i className="fa-solid fa-house" />
             <span>Trang chủ</span>
-          </a>
-          <a href="#feed" className="nav-item">
-            <span>Kết nối</span>
-          </a>
-          <a href="#feed" className="nav-item">
-            <span>Tin nhắn</span>
-          </a>
-          <a href="#feed" className="nav-item">
-            <span>Thông báo</span>
-            <span className="notif-badge">2</span>
-          </a>
-          <a href="#feed" className="nav-item">
-            <span>Công cụ</span>
-          </a>
+          </button>
+          <button
+            type="button"
+            className={`nav-item ${feedTab === "saved" ? "is-active" : ""}`}
+            onClick={() => onChangeFeedTab("saved")}
+          >
+            <i className="fa-regular fa-bookmark" />
+            <span>Đã lưu</span>
+          </button>
+
+          <div className="notif-wrapper">
+            <button
+              type="button"
+              className={`nav-item ${notifOpen ? "is-active" : ""}`}
+              onClick={() => setNotifOpen((prev) => !prev)}
+            >
+              <i className="fa-regular fa-bell" />
+              <span>Thông báo</span>
+              {unreadCount > 0 && <span className="notif-badge">{unreadCount}</span>}
+            </button>
+
+            {notifOpen && (
+              <div className="notif-dropdown">
+                <div className="notif-header">
+                  <strong>Thông báo</strong>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      className="text-link"
+                      onClick={onMarkAllRead}
+                    >
+                      Đánh dấu đã đọc
+                    </button>
+                  )}
+                </div>
+                <div className="notif-list">
+                  {notifications.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`notif-row ${item.read ? "" : "is-unread"}`}
+                    >
+                      <p>{item.text}</p>
+                      <span>{item.time}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </nav>
 
-        <div className="topbar-user">
-          <div className="avatar avatar-sm" style={{ backgroundColor: "#2563eb" }}>
-            {currentUser.initials}
+        <div className="topbar-right">
+          <button
+            type="button"
+            className="theme-btn"
+            onClick={onToggleDarkMode}
+            title={darkMode ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
+            aria-label="Đổi chế độ sáng tối"
+          >
+            <i className={darkMode ? "fa-regular fa-sun" : "fa-regular fa-moon"} />
+          </button>
+
+          <div className="topbar-user">
+            <div className="avatar avatar-sm" style={{ backgroundColor: "#16a34a" }}>
+              {currentUser.initials}
+            </div>
+            <span className="topbar-username">{currentUser.name}</span>
           </div>
-          <span className="topbar-username">{currentUser.name}</span>
         </div>
       </div>
     </header>
