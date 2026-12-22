@@ -4,7 +4,7 @@ import NewsFeed from "./components/NewsFeed";
 import Footer from "./components/Footer";
 import CatParade from "./components/CatParade";
 import MeadowBackground from "./components/MeadowBackground";
-import { NewThreadModal } from "./components/ThreadsViews";
+import { NewThreadModal, ProfileView } from "./components/ThreadsViews";
 import {
   currentUser,
   initialNotifications,
@@ -17,6 +17,9 @@ import {
 function App() {
   const [posts, setPosts] = useState(initialPosts);
   const [showFeed, setShowFeed] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [selectedTopic, setSelectedTopic] = useState("Tất cả");
+  const [likedOnly, setLikedOnly] = useState(false);
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("recent");
   const [activeNav, setActiveNav] = useState("for-you");
@@ -24,6 +27,8 @@ function App() {
   const [darkMode, setDarkMode] = useState(false);
 
   const [newContent, setNewContent] = useState("");
+  const [newTopic, setNewTopic] = useState("Chia sẻ");
+  const [formError, setFormError] = useState("");
   const [postVisibility, setPostVisibility] = useState("public"); // 'public' | 'anonymous'
   const [selectedHashtag, setSelectedHashtag] = useState("#letterssocial");
   const [showHashtagPicker, setShowHashtagPicker] = useState(false);
@@ -43,9 +48,15 @@ function App() {
   }
 
   function handleLike(id) {
-    setPosts((prev) =>
-      prev.map((post) =>
-        post.id === id ? { ...post, likes: post.likes + 1 } : post
+    setPosts((current) =>
+      current.map((post) =>
+        post.id === id
+          ? {
+              ...post,
+              liked: !post.liked,
+              likes: post.likes + (post.liked ? -1 : 1),
+            }
+          : post
       )
     );
   }
@@ -131,8 +142,10 @@ function App() {
       isAnonymous: isAnon,
       expiresText: isAnon ? "Còn 24 giờ" : "",
       content: payload.content || "Chia sẻ một khoảnh khắc mới",
+      topic: payload.topic || "Chia sẻ",
       hashtag: payload.hashtag || (isAnon ? "" : "#letterssocial"),
       likes: 0,
+      liked: false,
       reposts: 0,
       shares: 0,
       saved: false,
@@ -166,9 +179,14 @@ function App() {
   function handleCreatePost(e) {
     e.preventDefault();
     const trimmed = newContent.trim();
-    if (!trimmed && !previewImage) return;
+    if (!trimmed && !previewImage) {
+      setFormError("Vui lòng nhập nội dung trước khi đăng bài!");
+      return;
+    }
+    setFormError("");
     addNewPost({
       content: trimmed,
+      topic: newTopic,
       hashtag: postVisibility === "anonymous" ? "" : selectedHashtag,
       image: previewImage,
       isAnonymous: postVisibility === "anonymous",
@@ -192,9 +210,16 @@ function App() {
     document.title = `Letters Social - ${posts.length} bài viết`;
   }, [posts.length]);
 
-  const visiblePosts = posts
+  const savedCount = posts.filter((p) => p.saved).length;
+  const hasActiveFilter = selectedTopic !== "Tất cả" || likedOnly;
+
+  const filteredPosts = posts
     .filter((post) => {
       if (activeNav === "saved" && !post.saved) return false;
+      const matchTopic =
+        selectedTopic === "Tất cả" || post.topic === selectedTopic;
+      const matchLiked = !likedOnly || post.liked;
+      if (!matchTopic || !matchLiked) return false;
       const q = search.trim().toLowerCase();
       if (!q) return true;
       return (
@@ -250,6 +275,15 @@ function App() {
                 <i className="fa-solid fa-plus" />
                 <span>Bài viết mới</span>
               </button>
+
+              <button
+                type="button"
+                className={`threads-nav-btn ${activeNav === "profile" ? "is-active" : ""}`}
+                onClick={() => setActiveNav("profile")}
+              >
+                <i className="fa-regular fa-user" />
+                <span>Trang cá nhân</span>
+              </button>
             </nav>
           </div>
 
@@ -258,8 +292,28 @@ function App() {
 
         {/* CENTER COLUMN */}
         <main className="main-column">
-          {/* Composer on Dành cho bạn */}
-          {activeNav === "for-you" && (
+          {activeNav === "profile" ? (
+            <ProfileView
+              posts={posts}
+              savedCount={savedCount}
+              onOpenNewThread={() => setShowNewThreadModal(true)}
+            />
+          ) : (
+            <>
+              {/* Bài 2: Ẩn/hiện Form đăng bài (&& và ? :) */}
+              {activeNav === "for-you" && (
+                <div className="form-toggle-row">
+                  <button
+                    type="button"
+                    className="post-submit-btn"
+                    onClick={() => setShowForm((v) => !v)}
+                  >
+                    {showForm ? "Đóng biểu mẫu" : "Tạo bài viết"}
+                  </button>
+                </div>
+              )}
+
+              {activeNav === "for-you" && showForm && (
                     <form className="panel composer" onSubmit={handleCreatePost}>
                       <div className="composer-top">
                         <div
@@ -284,12 +338,21 @@ function App() {
                               : "Bắt đầu một chủ đề mới..."
                           }
                           value={newContent}
-                          onChange={(e) => setNewContent(e.target.value)}
+                          onChange={(e) => {
+                            setNewContent(e.target.value);
+                            if (formError) setFormError("");
+                          }}
                         />
-                        <button type="submit" className="post-submit-btn">
+                        <button
+                          type="submit"
+                          className="post-submit-btn"
+                          disabled={!newContent.trim() && !previewImage}
+                        >
                           Đăng
                         </button>
                       </div>
+
+                      {formError && <p className="form-error">{formError}</p>}
 
                       {previewImage && (
                         <div className="composer-preview">
@@ -346,18 +409,75 @@ function App() {
                             <i className="fa-solid fa-hashtag" /> {selectedHashtag.replace("#", "")}
                           </button>
                         </div>
-                        <select
-                          className="scope-select"
-                          value={postVisibility}
-                          onChange={(e) => setPostVisibility(e.target.value)}
-                          aria-label="Chế độ hiển thị bài viết"
-                        >
-                          <option value="public">Công khai</option>
-                          <option value="anonymous">Ẩn danh</option>
-                        </select>
+                        <div className="composer-right-selects">
+                          <select
+                            className="scope-select"
+                            value={newTopic}
+                            onChange={(e) => setNewTopic(e.target.value)}
+                            aria-label="Chọn chủ đề bài viết"
+                          >
+                            <option value="Học tập">Học tập</option>
+                            <option value="Công nghệ">Công nghệ</option>
+                            <option value="Chia sẻ">Chia sẻ</option>
+                          </select>
+                          <select
+                            className="scope-select"
+                            value={postVisibility}
+                            onChange={(e) => setPostVisibility(e.target.value)}
+                            aria-label="Chế độ hiển thị bài viết"
+                          >
+                            <option value="public">Công khai</option>
+                            <option value="anonymous">Ẩn danh</option>
+                          </select>
+                        </div>
                       </div>
                     </form>
                   )}
+
+                  {/* Bài 4, 5C & Nâng cao: Bộ lọc chủ đề, đã thích, đếm bài & Xóa bộ lọc */}
+                  <div className="panel filter-bar">
+                    <div className="filter-group">
+                      <label htmlFor="topic-filter">Chủ đề:</label>
+                      <select
+                        id="topic-filter"
+                        className="scope-select"
+                        value={selectedTopic}
+                        onChange={(e) => setSelectedTopic(e.target.value)}
+                      >
+                        <option value="Tất cả">Tất cả</option>
+                        <option value="Học tập">Học tập</option>
+                        <option value="Công nghệ">Công nghệ</option>
+                        <option value="Chia sẻ">Chia sẻ</option>
+                      </select>
+
+                      <label className="liked-checkbox">
+                        <input
+                          type="checkbox"
+                          checked={likedOnly}
+                          onChange={(e) => setLikedOnly(e.target.checked)}
+                        />
+                        <span>Chỉ xem bài đã thích</span>
+                      </label>
+                    </div>
+
+                    <div className="filter-meta">
+                      <span className="filter-count">
+                        Đang hiển thị {filteredPosts.length}/{posts.length} bài viết
+                      </span>
+                      {hasActiveFilter && (
+                        <button
+                          type="button"
+                          className="clear-filter-btn"
+                          onClick={() => {
+                            setSelectedTopic("Tất cả");
+                            setLikedOnly(false);
+                          }}
+                        >
+                          Xóa bộ lọc
+                        </button>
+                      )}
+                    </div>
+                  </div>
 
                   {/* Feed Controls: Mount/Unmount Toggle + Sort */}
                   <div className="feed-controls">
@@ -386,7 +506,7 @@ function App() {
 
                   {showFeed && (
                     <NewsFeed
-                      posts={visiblePosts}
+                      posts={filteredPosts}
                       onLike={handleLike}
                       onRepost={handleRepost}
                       onToggleSave={handleToggleSave}
@@ -396,7 +516,9 @@ function App() {
                       onVotePoll={handleVotePoll}
                     />
                   )}
-            </main>
+            </>
+          )}
+        </main>
 
             {/* RIGHT SIDEBAR */}
             <aside className="sidebar-right">

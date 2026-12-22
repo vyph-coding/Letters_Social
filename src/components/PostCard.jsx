@@ -14,8 +14,11 @@ function PostCard({
 }) {
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
   const [anonReactions, setAnonReactions] = useState({});
+
+  const isLongPost = post.content.length > 120;
 
   function handleAnonReact(emoji) {
     setAnonReactions((prev) => ({
@@ -176,6 +179,7 @@ function PostCard({
             <span className="thread-handle">{post.handle || "@member"}</span>
             <span className="thread-dot">·</span>
             <span className="thread-time">{post.time}</span>
+            {post.topic && <span className="topic-badge">{post.topic}</span>}
           </div>
 
           <button
@@ -190,9 +194,21 @@ function PostCard({
         </div>
 
         <p className="thread-content">
-          {post.content}{" "}
+          {expanded || !isLongPost
+            ? post.content
+            : post.content.slice(0, 120) + "..."}{" "}
           {post.hashtag && <span className="post-hashtag">{post.hashtag}</span>}
         </p>
+
+        {isLongPost && (
+          <button
+            type="button"
+            className="expand-btn"
+            onClick={() => setExpanded((v) => !v)}
+          >
+            {expanded ? "Thu gọn" : "Xem thêm"}
+          </button>
+        )}
 
         {(post.mood || post.location || post.music) && (
           <div className="post-meta-chips">
@@ -249,13 +265,15 @@ function PostCard({
         <div className="thread-actions">
           <button
             type="button"
-            className="thread-action-btn like-action"
+            className={`thread-action-btn like-action ${post.liked ? "is-liked" : ""}`}
             onClick={() => onLike(post.id)}
-            title="Thích"
-            aria-label="Thích"
+            title={post.liked ? "Bỏ thích" : "Thích"}
+            aria-label={post.liked ? "Bỏ thích" : "Thích"}
           >
-            <i className="fa-regular fa-heart" />
-            <span>{post.likes}</span>
+            <i className={post.liked ? "fa-solid fa-heart" : "fa-regular fa-heart"} />
+            <span>
+              {post.liked ? "Đã thích" : "Thích"} ({post.likes})
+            </span>
           </button>
 
           <button

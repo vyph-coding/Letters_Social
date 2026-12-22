@@ -1,5 +1,64 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { currentUser, quickHashtags } from "../data/posts";
+
+export function ProfileView({ posts, savedCount, onOpenNewThread }) {
+  const myPosts = posts.filter((p) => p.author === currentUser.name);
+
+  return (
+    <section className="threads-container view-section">
+      <div className="profile-banner-card">
+        <div className="profile-hero-top">
+          <div>
+            <h2 className="profile-hero-name">{currentUser.name}</h2>
+            <p className="profile-hero-handle">
+              {currentUser.handle} · {currentUser.location}
+            </p>
+            <p className="profile-hero-bio">
+              {currentUser.role} — Đam mê lập trình Web (React, PHP) &amp; yêu mèo 🐱🌿
+            </p>
+          </div>
+          <div className="avatar avatar-xl" style={{ backgroundColor: "#16a34a" }}>
+            {currentUser.initials}
+          </div>
+        </div>
+
+        <div className="profile-stats-row">
+          <span><strong>{savedCount}</strong> bài đã lưu</span>
+          <span>·</span>
+          <span><strong>{myPosts.length}</strong> bài của bạn</span>
+        </div>
+
+        <button type="button" className="post-submit-btn" onClick={onOpenNewThread}>
+          <i className="fa-solid fa-plus" /> Bài viết mới
+        </button>
+      </div>
+
+      <div className="threads-feed-header">
+        <h2>Bài viết của bạn ({myPosts.length})</h2>
+      </div>
+
+      {myPosts.length === 0 ? (
+        <div className="threads-empty">
+          Bạn chưa đăng bài viết mới nào. Nhấn <strong>Bài viết mới</strong> để bắt đầu nhé!
+        </div>
+      ) : (
+        <div className="profile-posts-mini">
+          {myPosts.map((p) => (
+            <div key={p.id} className="profile-mini-post">
+              <div className="thread-author-line">
+                <strong>{p.author}</strong>
+                <span className="thread-time">· {p.time}</span>
+              </div>
+              <p>
+                {p.content} <span className="post-hashtag">{p.hashtag}</span>
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
 
 const EMOJI_LIST = ["😊", "🐱", "✨", "🔥", "💻", "🌿", "❤️", "🎉", "☕", "🐾"];
 const MOOD_LIST = ["Đang vui vẻ", "Đang học React", "Đang chơi với mèo", "Đang uống trà sữa"];
@@ -427,7 +486,16 @@ export function NewThreadModal({ onClose, onPublish }) {
               <option value="public">Công khai</option>
               <option value="anonymous">Ẩn danh (24h)</option>
             </select>
-            <button type="submit" className="post-submit-btn">
+            <button
+              type="submit"
+              className="post-submit-btn"
+              disabled={
+                !text.trim() &&
+                !image &&
+                !gifTag &&
+                !(hasPoll && pollOptions.filter((o) => o.trim()).length >= 2)
+              }
+            >
               Đăng
             </button>
           </div>
