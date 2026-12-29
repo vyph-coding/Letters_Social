@@ -79,6 +79,8 @@ function MapView({ onLocationChange }) {
       mapboxgl,
       marker: false,
       placeholder: "Tìm địa điểm...",
+      language: "vi",
+      proximity: { longitude: HCM[0], latitude: HCM[1] },
     });
     map.addControl(geocoder, "top-left");
     geocoder.on("result", (event) => {
