@@ -219,7 +219,10 @@ function PostCard({
             )}
             {post.location && (
               <span className="meta-chip">
-                <i className="fa-solid fa-location-dot" /> {post.location}
+                <i className="fa-solid fa-location-dot" />{" "}
+                {typeof post.location === "object"
+                  ? post.location.label || "Có vị trí đính kèm"
+                  : post.location}
               </span>
             )}
             {post.music && (

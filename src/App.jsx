@@ -4,6 +4,7 @@ import NewsFeed from "./components/NewsFeed";
 import Footer from "./components/Footer";
 import CatParade from "./components/CatParade";
 import MeadowBackground from "./components/MeadowBackground";
+import MapView from "./components/MapView";
 import { NewThreadModal, ProfileView } from "./components/ThreadsViews";
 import {
   currentUser,
@@ -13,11 +14,15 @@ import {
   quickHashtags,
   suggestions,
 } from "./data/posts";
+import { getPosts, sendPost } from "./services/postService";
 
 function App() {
   const [posts, setPosts] = useState(initialPosts);
   const [showFeed, setShowFeed] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [showMap, setShowMap] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState(null);
+  const [attachedLocation, setAttachedLocation] = useState(null);
   const [selectedTopic, setSelectedTopic] = useState("Tất cả");
   const [likedOnly, setLikedOnly] = useState(false);
   const [search, setSearch] = useState("");
@@ -38,7 +43,58 @@ function App() {
   const [notifications, setNotifications] = useState(initialNotifications);
   const [toast, setToast] = useState("");
 
+  // Buổi 8: REST API states (GET loading/error, POST sending/error, Reload)
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloading, setReloading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadPosts() {
+      try {
+        setLoading(true);
+        setError("");
+        const apiPosts = await getPosts(controller.signal);
+        setPosts((current) => {
+          const existingIds = new Set(current.map((p) => p.id));
+          const freshApiPosts = apiPosts.filter((p) => !existingIds.has(p.id));
+          return [...current, ...freshApiPosts];
+        });
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setError(err.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+    loadPosts();
+    return () => controller.abort();
+  }, []);
+
+  async function handleReloadApi() {
+    try {
+      setReloading(true);
+      setError("");
+      const apiPosts = await getPosts();
+      setPosts((current) => {
+        const existingIds = new Set(current.map((p) => p.id));
+        const freshApiPosts = apiPosts.filter((p) => !existingIds.has(p.id));
+        return [...current, ...freshApiPosts];
+      });
+      showToastMessage("Đã tải lại bài viết từ API!");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setReloading(false);
+    }
+  }
 
   console.log("Render App");
 
@@ -52,10 +108,10 @@ function App() {
       current.map((post) =>
         post.id === id
           ? {
-              ...post,
-              liked: !post.liked,
-              likes: post.likes + (post.liked ? -1 : 1),
-            }
+            ...post,
+            liked: !post.liked,
+            likes: post.likes + (post.liked ? -1 : 1),
+          }
           : post
       )
     );
@@ -127,39 +183,58 @@ function App() {
     setPreviewImage(objectUrl);
   }
 
-  function addNewPost(payload) {
-    const now = new Date();
-    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    const isAnon = Boolean(payload.isAnonymous);
+  async function addNewPost(payload) {
+    try {
+      setSending(true);
+      setSendError("");
+      const topicValue = payload.topic || "Chia sẻ";
+      const contentValue = payload.content || "Chia sẻ một khoảnh khắc mới";
 
-    const created = {
-      id: Date.now(),
-      author: isAnon ? "Ẩn danh" : currentUser.name,
-      handle: isAnon ? "" : currentUser.handle,
-      initials: isAnon ? "?" : currentUser.initials,
-      avatarColor: isAnon ? "#334155" : "#16a34a",
-      time,
-      isAnonymous: isAnon,
-      expiresText: isAnon ? "Còn 24 giờ" : "",
-      content: payload.content || "Chia sẻ một khoảnh khắc mới",
-      topic: payload.topic || "Chia sẻ",
-      hashtag: payload.hashtag || (isAnon ? "" : "#letterssocial"),
-      likes: 0,
-      liked: false,
-      reposts: 0,
-      shares: 0,
-      saved: false,
-      image: payload.image || null,
-      mood: payload.mood || "",
-      location: payload.location || "",
-      music: payload.music || "",
-      poll: payload.poll || null,
-      comments: [],
-    };
+      await sendPost({ topic: topicValue, content: contentValue });
 
-    setPosts((prev) => [created, ...prev]);
-    setActiveNav("for-you");
-    showToastMessage(isAnon ? "Đã đăng bài viết ẩn danh (24h)!" : "Đã đăng bài viết!");
+      const now = new Date();
+      const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const isAnon = Boolean(payload.isAnonymous);
+
+      const localPost = {
+        id: `local-${Date.now()}`,
+        author: isAnon ? "Ẩn danh" : currentUser.name,
+        handle: isAnon ? "" : currentUser.handle,
+        initials: isAnon ? "?" : currentUser.initials,
+        avatarColor: isAnon ? "#334155" : "#16a34a",
+        time,
+        isAnonymous: isAnon,
+        expiresText: isAnon ? "Còn 24 giờ" : "",
+        content: contentValue,
+        topic: topicValue,
+        hashtag: payload.hashtag || (isAnon ? "" : "#letterssocial"),
+        likes: 0,
+        liked: false,
+        reposts: 0,
+        shares: 0,
+        saved: false,
+        image: payload.image || null,
+        mood: payload.mood || "",
+        location: payload.location || "",
+        music: payload.music || "",
+        poll: payload.poll || null,
+        comments: [],
+      };
+
+      setPosts((current) => [localPost, ...current]);
+      setShowForm(false);
+      setShowFeed(true);
+      setSelectedTopic("Tất cả");
+      setLikedOnly(false);
+      setActiveNav("for-you");
+      showToastMessage(isAnon ? "Đã đăng bài viết ẩn danh (24h)!" : "Đã gửi và đăng bài viết!");
+      return true;
+    } catch (err) {
+      setSendError(err.message);
+      return false;
+    } finally {
+      setSending(false);
+    }
   }
 
   function handleVotePoll(postId, optionIndex) {
@@ -176,7 +251,7 @@ function App() {
     );
   }
 
-  function handleCreatePost(e) {
+  async function handleCreatePost(e) {
     e.preventDefault();
     const trimmed = newContent.trim();
     if (!trimmed && !previewImage) {
@@ -184,16 +259,21 @@ function App() {
       return;
     }
     setFormError("");
-    addNewPost({
+    const ok = await addNewPost({
       content: trimmed,
       topic: newTopic,
       hashtag: postVisibility === "anonymous" ? "" : selectedHashtag,
       image: previewImage,
+      location: attachedLocation || "",
       isAnonymous: postVisibility === "anonymous",
     });
-    setNewContent("");
-    setPreviewImage(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    // Bài tập nâng cao B: Chỉ reset Form khi gửi POST thành công
+    if (ok) {
+      setNewContent("");
+      setPreviewImage(null);
+      setAttachedLocation(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   }
 
   function toggleConnect(id) {
@@ -211,6 +291,8 @@ function App() {
   }, [posts.length]);
 
   const savedCount = posts.filter((p) => p.saved).length;
+  const apiPostCount = posts.filter((p) => String(p.id).startsWith("api-")).length;
+  const localPostCount = posts.length - apiPostCount;
   const hasActiveFilter = selectedTopic !== "Tất cả" || likedOnly;
 
   const filteredPosts = posts
@@ -300,7 +382,7 @@ function App() {
             />
           ) : (
             <>
-              {/* Bài 2: Ẩn/hiện Form đăng bài (&& và ? :) */}
+              {/* Bài 2 (Buổi 7) + Bước 4.3 (Buổi 9): Nút Tạo bài viết & Hiện/Ẩn bản đồ */}
               {activeNav === "for-you" && (
                 <div className="form-toggle-row">
                   <button
@@ -310,278 +392,364 @@ function App() {
                   >
                     {showForm ? "Đóng biểu mẫu" : "Tạo bài viết"}
                   </button>
+                  <button
+                    type="button"
+                    className="toggle-feed-btn"
+                    onClick={() => setShowMap((v) => !v)}
+                  >
+                    <i className="fa-solid fa-map-location-dot" />{" "}
+                    {showMap ? "Ẩn bản đồ" : "Hiện bản đồ"}
+                  </button>
                 </div>
               )}
 
-              {activeNav === "for-you" && showForm && (
-                    <form className="panel composer" onSubmit={handleCreatePost}>
-                      <div className="composer-top">
-                        <div
-                          className="avatar"
-                          style={{
-                            backgroundColor:
-                              postVisibility === "anonymous" ? "#334155" : "#16a34a",
-                          }}
-                        >
-                          {postVisibility === "anonymous" ? (
-                            <i className="fa-solid fa-ghost" />
-                          ) : (
-                            currentUser.initials
-                          )}
-                        </div>
-                        <input
-                          type="text"
-                          className="composer-input"
-                          placeholder={
-                            postVisibility === "anonymous"
-                              ? "Viết suy nghĩ ẩn danh (tự ẩn sau 24 giờ)..."
-                              : "Bắt đầu một chủ đề mới..."
-                          }
-                          value={newContent}
-                          onChange={(e) => {
-                            setNewContent(e.target.value);
-                            if (formError) setFormError("");
-                          }}
-                        />
+              {/* Bước 4.4 & Bài 7 (Buổi 9): Vùng hiển thị bản đồ Mapbox */}
+              {activeNav === "for-you" && showMap && (
+                <section className="panel map-panel">
+                  <h2 className="map-panel-title">Bản đồ cộng đồng Letters Social Mini</h2>
+                  <MapView onLocationChange={setSelectedLocation} />
+                  <div className="map-panel-footer">
+                    {selectedLocation ? (
+                      <>
+                        <p className="map-coords">
+                          Đã chọn:{" "}
+                          {selectedLocation.label
+                            ? `${selectedLocation.label} (${selectedLocation.lat.toFixed(5)}, ${selectedLocation.lng.toFixed(5)})`
+                            : `${selectedLocation.lat.toFixed(5)}, ${selectedLocation.lng.toFixed(5)}`}
+                        </p>
                         <button
-                          type="submit"
+                          type="button"
                           className="post-submit-btn"
-                          disabled={!newContent.trim() && !previewImage}
+                          onClick={() => {
+                            setAttachedLocation(selectedLocation);
+                            setShowForm(true);
+                            showToastMessage("Đã gắn vị trí vào biểu mẫu đăng bài!");
+                          }}
                         >
-                          Đăng
+                          <i className="fa-solid fa-location-dot" /> Sử dụng vị trí này cho bài đăng
                         </button>
-                      </div>
+                      </>
+                    ) : (
+                      <p className="map-coords">Nhấn vào bản đồ để chọn vị trí.</p>
+                    )}
+                  </div>
+                </section>
+              )}
 
-                      {formError && <p className="form-error">{formError}</p>}
-
-                      {previewImage && (
-                        <div className="composer-preview">
-                          <img src={previewImage} alt="Xem trước ảnh tải lên" />
-                          <button
-                            type="button"
-                            className="remove-img-btn"
-                            onClick={() => {
-                              setPreviewImage(null);
-                              if (fileInputRef.current) fileInputRef.current.value = "";
-                            }}
-                          >
-                            ✕
-                          </button>
-                        </div>
+              {activeNav === "for-you" && showForm && (
+                <form className="panel composer" onSubmit={handleCreatePost}>
+                  <div className="composer-top">
+                    <div
+                      className="avatar"
+                      style={{
+                        backgroundColor:
+                          postVisibility === "anonymous" ? "#334155" : "#16a34a",
+                      }}
+                    >
+                      {postVisibility === "anonymous" ? (
+                        <i className="fa-solid fa-ghost" />
+                      ) : (
+                        currentUser.initials
                       )}
+                    </div>
+                    <input
+                      type="text"
+                      className="composer-input"
+                      placeholder={
+                        postVisibility === "anonymous"
+                          ? "Viết suy nghĩ ẩn danh (tự ẩn sau 24 giờ)..."
+                          : "Bắt đầu một chủ đề mới..."
+                      }
+                      value={newContent}
+                      onChange={(e) => {
+                        setNewContent(e.target.value);
+                        if (formError) setFormError("");
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      className="post-submit-btn"
+                      disabled={sending || (!newContent.trim() && !previewImage)}
+                    >
+                      {sending ? "Đang gửi..." : "Đăng"}
+                    </button>
+                  </div>
 
-                      {showHashtagPicker && (
-                        <div className="hashtag-picker">
-                          {quickHashtags.map((tag) => (
-                            <button
-                              key={tag}
-                              type="button"
-                              className={`hashtag-chip ${selectedHashtag === tag ? "is-selected" : ""}`}
-                              onClick={() => setSelectedHashtag(tag)}
-                            >
-                              {tag}
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                  {sending && <p className="api-status">Đang gửi bài viết...</p>}
+                  {sendError && (
+                    <p className="form-error" role="alert">
+                      {sendError}
+                    </p>
+                  )}
+                  {formError && <p className="form-error">{formError}</p>}
 
-                      <div className="composer-toolbar">
-                        <div className="composer-tags">
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/*"
-                            hidden
-                            onChange={handleImageSelect}
-                          />
-                          <button
-                            type="button"
-                            className="composer-tool-btn"
-                            onClick={() => fileInputRef.current?.click()}
-                          >
-                            <i className="fa-regular fa-image" /> Thêm ảnh
-                          </button>
-                          <button
-                            type="button"
-                            className={`composer-tool-btn ${showHashtagPicker ? "is-active" : ""}`}
-                            onClick={() => setShowHashtagPicker((prev) => !prev)}
-                          >
-                            <i className="fa-solid fa-hashtag" /> {selectedHashtag.replace("#", "")}
-                          </button>
-                        </div>
-                        <div className="composer-right-selects">
-                          <select
-                            className="scope-select"
-                            value={newTopic}
-                            onChange={(e) => setNewTopic(e.target.value)}
-                            aria-label="Chọn chủ đề bài viết"
-                          >
-                            <option value="Học tập">Học tập</option>
-                            <option value="Công nghệ">Công nghệ</option>
-                            <option value="Chia sẻ">Chia sẻ</option>
-                          </select>
-                          <select
-                            className="scope-select"
-                            value={postVisibility}
-                            onChange={(e) => setPostVisibility(e.target.value)}
-                            aria-label="Chế độ hiển thị bài viết"
-                          >
-                            <option value="public">Công khai</option>
-                            <option value="anonymous">Ẩn danh</option>
-                          </select>
-                        </div>
-                      </div>
-                    </form>
+                  {attachedLocation && (
+                    <div className="attached-pills">
+                      <span className="attached-pill">
+                        <i className="fa-solid fa-location-dot" />{" "}
+                        {attachedLocation.label ||
+                          `Vị trí đính kèm (${attachedLocation.lat.toFixed(4)}, ${attachedLocation.lng.toFixed(4)})`}
+                        <button
+                          type="button"
+                          onClick={() => setAttachedLocation(null)}
+                          aria-label="Bỏ vị trí đính kèm"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    </div>
                   )}
 
-                  {/* Bài 4, 5C & Nâng cao: Bộ lọc chủ đề, đã thích, đếm bài & Xóa bộ lọc */}
-                  <div className="panel filter-bar">
-                    <div className="filter-group">
-                      <label htmlFor="topic-filter">Chủ đề:</label>
-                      <select
-                        id="topic-filter"
-                        className="scope-select"
-                        value={selectedTopic}
-                        onChange={(e) => setSelectedTopic(e.target.value)}
+                  {previewImage && (
+                    <div className="composer-preview">
+                      <img src={previewImage} alt="Xem trước ảnh tải lên" />
+                      <button
+                        type="button"
+                        className="remove-img-btn"
+                        onClick={() => {
+                          setPreviewImage(null);
+                          if (fileInputRef.current) fileInputRef.current.value = "";
+                        }}
                       >
-                        <option value="Tất cả">Tất cả</option>
+                        ✕
+                      </button>
+                    </div>
+                  )}
+
+                  {showHashtagPicker && (
+                    <div className="hashtag-picker">
+                      {quickHashtags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          className={`hashtag-chip ${selectedHashtag === tag ? "is-selected" : ""}`}
+                          onClick={() => setSelectedHashtag(tag)}
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="composer-toolbar">
+                    <div className="composer-tags">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        onChange={handleImageSelect}
+                      />
+                      <button
+                        type="button"
+                        className="composer-tool-btn"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <i className="fa-regular fa-image" /> Thêm ảnh
+                      </button>
+                      <button
+                        type="button"
+                        className={`composer-tool-btn ${showHashtagPicker ? "is-active" : ""}`}
+                        onClick={() => setShowHashtagPicker((prev) => !prev)}
+                      >
+                        <i className="fa-solid fa-hashtag" /> {selectedHashtag.replace("#", "")}
+                      </button>
+                    </div>
+                    <div className="composer-right-selects">
+                      <select
+                        className="scope-select"
+                        value={newTopic}
+                        onChange={(e) => setNewTopic(e.target.value)}
+                        aria-label="Chọn chủ đề bài viết"
+                      >
                         <option value="Học tập">Học tập</option>
                         <option value="Công nghệ">Công nghệ</option>
                         <option value="Chia sẻ">Chia sẻ</option>
                       </select>
-
-                      <label className="liked-checkbox">
-                        <input
-                          type="checkbox"
-                          checked={likedOnly}
-                          onChange={(e) => setLikedOnly(e.target.checked)}
-                        />
-                        <span>Chỉ xem bài đã thích</span>
-                      </label>
-                    </div>
-
-                    <div className="filter-meta">
-                      <span className="filter-count">
-                        Đang hiển thị {filteredPosts.length}/{posts.length} bài viết
-                      </span>
-                      {hasActiveFilter && (
-                        <button
-                          type="button"
-                          className="clear-filter-btn"
-                          onClick={() => {
-                            setSelectedTopic("Tất cả");
-                            setLikedOnly(false);
-                          }}
-                        >
-                          Xóa bộ lọc
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Feed Controls: Mount/Unmount Toggle + Sort */}
-                  <div className="feed-controls">
-                    <div className="feed-tabs">
-                      <button
-                        type="button"
-                        className="toggle-feed-btn"
-                        onClick={() => setShowFeed((prev) => !prev)}
-                      >
-                        {showFeed ? "Ẩn bảng tin" : "Hiện bảng tin"}
-                      </button>
-                    </div>
-
-                    <div className="sort-control">
-                      <label htmlFor="sort-select">Sắp xếp:</label>
                       <select
-                        id="sort-select"
-                        value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value)}
+                        className="scope-select"
+                        value={postVisibility}
+                        onChange={(e) => setPostVisibility(e.target.value)}
+                        aria-label="Chế độ hiển thị bài viết"
                       >
-                        <option value="recent">Mới nhất</option>
-                        <option value="top">Nhiều thích nhất</option>
+                        <option value="public">Công khai</option>
+                        <option value="anonymous">Ẩn danh</option>
                       </select>
                     </div>
                   </div>
+                </form>
+              )}
 
-                  {showFeed && (
-                    <NewsFeed
-                      posts={filteredPosts}
-                      onLike={handleLike}
-                      onRepost={handleRepost}
-                      onToggleSave={handleToggleSave}
-                      onAddComment={handleAddComment}
-                      onDelete={handleDeletePost}
-                      onShare={handleSharePost}
-                      onVotePoll={handleVotePoll}
+              {/* Bài 4, 5C & Nâng cao: Bộ lọc chủ đề, đã thích, đếm bài & Xóa bộ lọc */}
+              <div className="panel filter-bar">
+                <div className="filter-group">
+                  <label htmlFor="topic-filter">Chủ đề:</label>
+                  <select
+                    id="topic-filter"
+                    className="scope-select"
+                    value={selectedTopic}
+                    onChange={(e) => setSelectedTopic(e.target.value)}
+                  >
+                    <option value="Tất cả">Tất cả</option>
+                    <option value="Học tập">Học tập</option>
+                    <option value="Công nghệ">Công nghệ</option>
+                    <option value="Chia sẻ">Chia sẻ</option>
+                  </select>
+
+                  <label className="liked-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={likedOnly}
+                      onChange={(e) => setLikedOnly(e.target.checked)}
                     />
+                    <span>Chỉ xem bài đã thích</span>
+                  </label>
+                </div>
+
+                <div className="filter-meta">
+                  <span className="filter-count">
+                    Đang hiển thị {filteredPosts.length}/{posts.length} bài viết
+                    {(apiPostCount > 0 || localPostCount > 0)}
+                  </span>
+                  {hasActiveFilter && (
+                    <button
+                      type="button"
+                      className="clear-filter-btn"
+                      onClick={() => {
+                        setSelectedTopic("Tất cả");
+                        setLikedOnly(false);
+                      }}
+                    >
+                      Xóa bộ lọc
+                    </button>
                   )}
+                </div>
+              </div>
+
+              {/* Feed Controls: Mount/Unmount Toggle + Reload API + Sort */}
+              <div className="feed-controls">
+                <div className="feed-tabs">
+                  <button
+                    type="button"
+                    className="toggle-feed-btn"
+                    onClick={() => setShowFeed((prev) => !prev)}
+                  >
+                    {showFeed ? "Ẩn bảng tin" : "Hiện bảng tin"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="toggle-feed-btn"
+                    onClick={handleReloadApi}
+                    disabled={reloading}
+                  >
+                    <i className={`fa-solid fa-rotate-right ${reloading ? "fa-spin" : ""}`} />{" "}
+                    {reloading ? "Đang tải lại..." : "Tải lại"}
+                  </button>
+                </div>
+
+                <div className="sort-control">
+                  <label htmlFor="sort-select">Sắp xếp:</label>
+                  <select
+                    id="sort-select"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                  >
+                    <option value="recent">Mới nhất</option>
+                    <option value="top">Nhiều thích nhất</option>
+                  </select>
+                </div>
+              </div>
+
+              {loading && (
+                <p className="api-status-banner" role="status">
+                  Đang tải bài viết từ API...
+                </p>
+              )}
+              {error && (
+                <p className="api-error-banner" role="alert">
+                  {error}. Đang dùng dữ liệu mẫu.
+                </p>
+              )}
+
+              {showFeed && (
+                <NewsFeed
+                  posts={filteredPosts}
+                  onLike={handleLike}
+                  onRepost={handleRepost}
+                  onToggleSave={handleToggleSave}
+                  onAddComment={handleAddComment}
+                  onDelete={handleDeletePost}
+                  onShare={handleSharePost}
+                  onVotePoll={handleVotePoll}
+                />
+              )}
             </>
           )}
         </main>
 
-            {/* RIGHT SIDEBAR */}
-            <aside className="sidebar-right">
-              <div className="panel">
-                <h3 className="panel-title">Gợi ý kết nối</h3>
-                <div className="suggest-list">
-                  {suggestions.map((person) => {
-                    const isConnected = connectedIds.includes(person.id);
-                    return (
-                      <div key={person.id} className="mini-row">
-                        <div className="avatar avatar-sm" style={{ backgroundColor: person.color }}>
-                          {person.initials}
-                        </div>
-                        <div className="mini-text">
-                          <strong>{person.name}</strong>
-                          <span>{person.role}</span>
-                        </div>
-                        <button
-                          type="button"
-                          className={`connect-btn ${isConnected ? "is-connected" : ""}`}
-                          onClick={() => toggleConnect(person.id)}
-                          title={isConnected ? "Đã kết nối" : "Kết nối"}
-                        >
-                          {isConnected ? "✓" : "+"}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="panel">
-                <h3 className="panel-title">Trang & dự án nổi bật</h3>
-                <div className="suggest-list">
-                  {popularPages.map((page) => (
-                    <div key={page.id} className="mini-row">
-                      <div className="mini-icon" style={{ backgroundColor: page.color }}>
-                        {page.icon}
-                      </div>
-                      <div className="mini-text">
-                        <strong>{page.name}</strong>
-                        <span>{page.sub}</span>
-                      </div>
-                      <span className="follow-dot">+</span>
+        {/* RIGHT SIDEBAR */}
+        <aside className="sidebar-right">
+          <div className="panel">
+            <h3 className="panel-title">Gợi ý kết nối</h3>
+            <div className="suggest-list">
+              {suggestions.map((person) => {
+                const isConnected = connectedIds.includes(person.id);
+                return (
+                  <div key={person.id} className="mini-row">
+                    <div className="avatar avatar-sm" style={{ backgroundColor: person.color }}>
+                      {person.initials}
                     </div>
-                  ))}
-                </div>
-              </div>
-            </aside>
+                    <div className="mini-text">
+                      <strong>{person.name}</strong>
+                      <span>{person.role}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className={`connect-btn ${isConnected ? "is-connected" : ""}`}
+                      onClick={() => toggleConnect(person.id)}
+                      title={isConnected ? "Đã kết nối" : "Kết nối"}
+                    >
+                      {isConnected ? "✓" : "+"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          <CatParade />
-
-          {showNewThreadModal && (
-            <NewThreadModal
-              onClose={() => setShowNewThreadModal(false)}
-              onPublish={(payload) => addNewPost(payload)}
-            />
-          )}
-
-          {toast && <div className="toast-banner">{toast}</div>}
+          <div className="panel">
+            <h3 className="panel-title">Trang & dự án nổi bật</h3>
+            <div className="suggest-list">
+              {popularPages.map((page) => (
+                <div key={page.id} className="mini-row">
+                  <div className="mini-icon" style={{ backgroundColor: page.color }}>
+                    {page.icon}
+                  </div>
+                  <div className="mini-text">
+                    <strong>{page.name}</strong>
+                    <span>{page.sub}</span>
+                  </div>
+                  <span className="follow-dot">+</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </aside>
       </div>
-      );
+
+      <CatParade />
+
+      {showNewThreadModal && (
+        <NewThreadModal
+          onClose={() => setShowNewThreadModal(false)}
+          onPublish={(payload) => addNewPost(payload)}
+        />
+      )}
+
+      {toast && <div className="toast-banner">{toast}</div>}
+    </div>
+  );
 }
 
-      export default App;
+export default App;
